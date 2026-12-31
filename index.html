@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>푸쉬업으로 시윤이 키우기</title>
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="푸쉬업으로 시윤이 키우기" />
+  <meta property="og:description" content="터치해서 푸쉬업하고 시윤이 등급을 올려보세요!" />
+  <meta property="og:url" content="https://im4732lit-cmyk.github.io/siyoon/ver.2/" />
+  <meta property="og:image" content="https://im4732lit-cmyk.github.io/siyoon/ver.2/18AE099D-FABA-412E-A5A4-BE6D7ACB1E09.png" />
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #111; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #stage { position: relative; width: 100%; height: 100%; overflow: hidden; }
+    #game {
+      position: relative; width: 100%; height: 100%; cursor: pointer; user-select: none;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform;
+    }
+    #game.slide-out { transform: translateX(-100%); }
+    #game.slide-enter { transform: translateX(100%); transition: none; }
+    #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .hud { position: relative; z-index: 3; padding: 16px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+    .panel { background: rgba(15, 17, 23, 0.82); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px; padding: 12px 14px; max-width: 56vw; }
+    .game-title { font-size: 0.8rem; font-weight: 800; color: #9be7ff; margin-bottom: 4px; }
+    .count { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+    .rank { font-size: 0.88rem; color: #ffd166; margin-top: 4px; font-weight: 700; word-break: keep-all; }
+    .status { font-size: 0.74rem; color: #cbd5e1; margin-top: 6px; }
+
+    .right-hud { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
+    .dev-badge {
+      background: rgba(15, 17, 23, 0.88); border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 999px; padding: 6px 12px; font-size: 0.78rem; font-weight: 700; color: #fde68a;
+      cursor: pointer; user-select: none; -webkit-user-select: none;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .dev-badge.armed { border-color: #ffd166; box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.45); }
+    .dev-badge.boosting { transform: scale(0.96); background: rgba(255, 209, 102, 0.22); color: #fffbeb; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+    button, label.btn { background: rgba(20, 24, 32, 0.9); color: #fff; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 10px; padding: 8px 12px; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
+    button.primary { background: #ffd166; color: #111827; border-color: #ffd166; font-weight: 800; }
+    input[type="file"] { display: none; }
+
+    .rank-dock {
+      position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 4; pointer-events: none;
+      background: rgba(15, 17, 23, 0.84); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px; padding: 8px 10px;
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+    }
+    .rank-chip { font-size: 0.7rem; line-height: 1.25; padding: 4px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: #94a3b8; border: 1px solid rgba(255, 255, 255, 0.1); white-space: nowrap; }
+    .rank-chip.done { color: #e2e8f0; background: rgba(255, 209, 102, 0.14); border-color: rgba(255, 209, 102, 0.35); }
+    .rank-chip.active { color: #111827; background: #ffd166; border-color: #ffd166; font-weight: 800; }
+
+    .floating { position: fixed; z-index: 6; font-size: 1.5rem; font-weight: 900; color: #ffe66d; text-shadow: 0 2px 10px rgba(0,0,0,0.85); pointer-events: none; animation: rise 0.65s ease-out forwards; }
+    @keyframes rise { 0% { opacity: 1; transform: translate(-50%,0) scale(0.92); } 100% { opacity: 0; transform: translate(-50%,-68px) scale(1.22); } }
+
+    .rank-banner-wrap { position: fixed; inset: 0; z-index: 15; pointer-events: none; display: none; place-items: center; padding: 20px; }
+    .rank-banner-wrap.show { display: grid; }
+    .rank-banner {
+      padding: 22px 28px; border-radius: 24px; text-align: center; color: #0b0f17;
+      background: linear-gradient(135deg, rgba(255, 77, 141, 0.94), rgba(255, 209, 102, 0.96), rgba(56, 189, 248, 0.94));
+      background-size: 240% 240%; border: 2px solid #fff7cc;
+      box-shadow: 0 0 38px rgba(255, 209, 102, 0.85), 0 0 80px rgba(255, 77, 141, 0.55);
+      animation: rankBurst 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards, hueShift 1.65s linear forwards;
+      max-width: min(92vw, 480px);
+    }
+    .rank-banner-tag { font-size: 0.82rem; font-weight: 900; letter-spacing: 0.16em; margin-bottom: 6px; color: #111827; }
+    .rank-banner-title { font-size: clamp(1.35rem, 5.2vw, 2.2rem); font-weight: 950; line-height: 1.2; word-break: keep-all; }
+    @keyframes rankBurst {
+      0% { opacity: 0; transform: scale(0.35) rotate(-8deg); }
+      18% { opacity: 1; transform: scale(1.16) rotate(2deg); }
+      32% { transform: scale(0.97) rotate(-1deg); }
+      75% { opacity: 1; transform: scale(1.04) translateY(-8px); }
+      100% { opacity: 0; transform: scale(1.18) translateY(-34px); }
+    }
+    @keyframes hueShift {
+      0% { background-position: 0% 50%; filter: hue-rotate(0deg); }
+      50% { background-position: 100% 50%; filter: hue-rotate(45deg); }
+      100% { background-position: 0% 50%; filter: hue-rotate(90deg); }
+    }
+
+    .overlay-screen { position: fixed; inset: 0; z-index: 18; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; background: radial-gradient(circle at center, rgba(20, 24, 34, 0.86), rgba(10, 12, 16, 0.96)); backdrop-filter: blur(10px); }
+    .overlay-screen.hidden { display: none; }
+    .overlay-title { font-size: clamp(1.7rem, 6vw, 2.5rem); font-weight: 900; letter-spacing: -0.02em; color: #fff; }
+    .overlay-sub { font-size: 0.92rem; color: #cbd5e1; max-width: 340px; line-height: 1.5; }
+    .start-actions { display: flex; flex-direction: column; gap: 10px; width: min(86vw, 320px); }
+    .start-btn { font-size: 1.05rem; padding: 14px 24px; border-radius: 14px; width: 100%; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 25; display: none; place-items: center; background: rgba(0,0,0,0.78); padding: 20px; }
+    .modal-backdrop.open { display: grid; }
+    .modal { width: min(92vw, 440px); background: #181b22; border: 1px solid rgba(255,255,255,0.22); border-radius: 18px; padding: 24px; text-align: center; display: flex; flex-direction: column; gap: 14px; }
+    .modal p { line-height: 1.65; margin: 0; word-break: keep-all; }
+    .next-date { font-size: 0.86rem; color: #9be7ff; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="overlay-screen" id="startScreen">
+    <div class="overlay-title">푸쉬업으로 시윤이 키우기</div>
+    <div class="overlay-sub" id="resumeNote" style="display:none;">저장된 진행 기록이 있어요. 원하는 버튼을 선택하세요.</div>
+    <div class="start-actions">
+      <button class="primary start-btn" id="startBtn" type="button">게임시작하기</button>
+      <button class="primary start-btn" id="continueBtn" type="button" style="display:none;">기록 계속하기</button>
+      <button class="start-btn" id="resumeChapter2Btn" type="button" style="display:none;">챕터2하기</button>
+      <button class="start-btn" id="restartAllBtn" type="button" style="display:none;">다시하기</button>
+    </div>
+  </div>
+
+  <div class="rank-banner-wrap" id="rankBannerWrap" aria-live="polite">
+    <div class="rank-banner" id="rankBanner">
+      <div class="rank-banner-tag">★ RANK UP! ★</div>
+      <div class="rank-banner-title" id="rankBannerTitle"></div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="game">
+      <canvas id="view"></canvas>
+      <div class="hud">
+        <div class="panel">
+          <div class="game-title" id="gameTitle">푸쉬업으로 시윤이 키우기</div>
+          <div class="count"><span id="count">0</span>회</div>
+          <div class="rank" id="rank">등급: ㅈㄴ평범시윤이</div>
+          <div class="status" id="status">기본 상태 (터치해서 재생)</div>
+        </div>
+        <div class="right-hud" onclick="event.stopPropagation()">
+          <div class="dev-badge" id="devBadge" role="button" tabindex="0" aria-label="개발자: 존잘진혁">개발자: 존잘진혁</div>
+          <div class="controls">
+            <label class="btn">영상 교체<input id="videoInput" type="file" accept="video/*" /></label>
+            <label class="btn">배경 교체<input id="bgInput" type="file" accept="image/*" /></label>
+            <button id="resetBtn" type="button">초기화</button>
+          </div>
+        </div>
+      </div>
+      <div class="rank-dock" id="rankDock" aria-label="전체 등급 목록"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="clearModal" onclick="event.stopPropagation()">
+    <div class="modal">
+      <h2 id="clearTitle">CLEAR!</h2>
+      <p id="clearText"></p>
+      <div class="next-date" id="nextUpdateText" style="display:none;">다음 업데이트 예정일 1월 예정</div>
+      <button class="primary" id="chapter2Btn" type="button" style="display:none;">챕터2 턱걸이로 성훈이 키우기 게임 시작하기</button>
+      <button id="closeModal" type="button">닫기</button>
+    </div>
+  </div>
+
+  
+  <video id="vid" src="./copy_02657184-0739-4F2B-A9E6-ACB87956176E.mov" muted playsinline webkit-playsinline preload="auto" style="display:none;"></video>
